@@ -18,6 +18,51 @@ SOCIAL = [("Instagram", "https://www.instagram.com/denisflueraru/"),
           ("SoundCloud", "https://soundcloud.com/leselmusic"),
           ("ATOMAT LAB ↗", "https://atomatlab.com")]
 CV_URL = "media/Denis_Flueraru_CV.pdf"
+HOME_TITLE = "Denis Flueraru — Sound Artist & Creative Technologist"
+
+# Who the site is about, for search engines (JSON-LD on every page).
+PERSON = {
+    "@type": "Person", "@id": "https://denisflueraru.com/#person", "name": "Denis Flueraru",
+    "url": "https://denisflueraru.com/", "image": "https://denisflueraru.com/media/portrait-bw.jpg",
+    "jobTitle": "Sound artist and creative technologist",
+    "description": "Sound artist and creative technologist in Bucharest: sound installations, custom instruments, "
+                   "contact and EMF microphones, interactive works and workshops.",
+    "address": {"@type": "PostalAddress", "addressLocality": "Bucharest", "addressCountry": "RO"},
+    "worksFor": {"@type": "Organization", "name": "ATOMAT LAB", "url": "https://atomatlab.com/"},
+    "knowsAbout": ["sound art", "sound installation", "contact microphones", "EMF microphones",
+                   "field recording", "interactive installation", "creative technology", "TouchDesigner", "Max/MSP"],
+    "sameAs": ["https://www.instagram.com/denisflueraru/", "https://www.linkedin.com/in/denisflueraru/",
+               "https://www.youtube.com/@atomatlab", "https://soundcloud.com/leselmusic",
+               "https://denisflueraru.bandcamp.com", "https://atomatlab.com/"],
+}
+PERSON_REF = {"@id": "https://denisflueraru.com/#person"}
+MONTHS = {m: i for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July", "August",
+                                      "September", "October", "November", "December"], 1)}
+
+
+def ld_json(*items):
+    import json
+    graph = {"@context": "https://schema.org", "@graph": [PERSON, *items]}
+    return ('<script type="application/ld+json">'
+            + json.dumps(graph, ensure_ascii=False).replace("</", "<\\/") + "</script>")
+
+
+def abs_src(ref):
+    u = src(ref, 1600)
+    return u if u.startswith("http") else DOMAIN + u
+
+
+def iso_range(text, year):
+    """'November 20 – November 22, …' + '2026' -> ('2026-11-20', '2026-11-22'); None if it doesn't parse."""
+    import re
+    m = re.match(r"(\w+) (\d{1,2})(?:, (\d{4}))? [–—-] (?:(\w+) )?(\d{1,2})(?:, (\d{4}))?", text)
+    if not m or m.group(1) not in MONTHS:
+        return None
+    m1, d1, y1, m2, d2, y2 = m.groups()
+    m2 = m2 if m2 in MONTHS else m1
+    y2 = y2 or year
+    y1 = y1 or (str(int(y2) - 1) if MONTHS[m1] > MONTHS[m2] else y2)
+    return f"{y1}-{MONTHS[m1]:02d}-{int(d1):02d}", f"{y2}-{MONTHS[m2]:02d}-{int(d2):02d}"
 
 
 import json
@@ -64,7 +109,7 @@ def dot(cat):
     return f'<span class="dot {cat}" aria-hidden="true"></span>'
 
 
-def page(fname, title, desc, body, current=None, og_img=None):
+def page(fname, title, desc, body, current=None, og_img=None, ld=()):
     cur = lambda h: ' aria-current="page"' if h == current else ""
     nav = "".join(f'<a href="{h}"{cur(h)}>{t}</a>' for h, t in NAV)
     nav_end = (f'<a class="shop-link" href="https://atomatlab.com" target="_blank" rel="noopener">{dot("col")}Shop ↗</a>'
@@ -72,9 +117,12 @@ def page(fname, title, desc, body, current=None, og_img=None):
     menu_links = "".join(f'<a href="{h}">{t}<span>{i+1:02d}</span></a>' for i, (h, t) in enumerate(NAV + NAV_END))
     menu_links += f'<a href="https://atomatlab.com" target="_blank" rel="noopener">Shop ↗<span>ATOMAT LAB</span></a>'
     social = "".join(f'<a class="mono" href="{u}" target="_blank" rel="noopener">{t}</a>' for t, u in SOCIAL)
-    full_title = f"{title} — {SITE}" if title != SITE else f"{SITE} — an archive of ongoing experiments"
+    full_title = f"{title} — {SITE}" if title != SITE else HOME_TITLE
+    url = f'{DOMAIN}{"" if fname == "index.html" else fname}'
     og_src = src(og_img, 1600) if og_img else ""
-    og = f'\n<meta property="og:image" content="{og_src if og_src.startswith("http") else DOMAIN + og_src}">' if og_img else ""
+    og_abs = (og_src if og_src.startswith("http") else DOMAIN + og_src) if og_img else ""
+    og = (f'\n<meta property="og:image" content="{og_abs}">\n<meta name="twitter:image" content="{og_abs}">'
+          if og_img else "")
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -84,10 +132,15 @@ def page(fname, title, desc, body, current=None, og_img=None):
 <meta name="description" content="{E(desc)}">
 <meta property="og:title" content="{E(full_title)}">
 <meta property="og:description" content="{E(desc)}">
-<meta property="og:type" content="website">{og}
+<meta property="og:type" content="website">
+<meta property="og:url" content="{url}">
+<meta property="og:site_name" content="{SITE}">
+<meta name="twitter:card" content="summary_large_image">{og}
+<meta name="author" content="Denis Flueraru">{'<meta name="robots" content="noindex">' if fname == "404.html" else ""}
+{ld_json(*ld)}
 <meta name="theme-color" content="#cfcec9">
 <link rel="icon" type="image/png" href="media/atomatfavicon.png">
-<link rel="canonical" href="{DOMAIN}{"" if fname == "index.html" else fname}">
+<link rel="canonical" href="{url}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;800&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
@@ -252,8 +305,10 @@ def build_index():
   </section>
 </div>"""
     write("index.html", page("index.html", SITE,
-        "Denis Flueraru — creative technologist in Bucharest. Interactive installations, sound art, custom instruments and workshops.",
-        body, og_img="heartbroken/heartbroken-4.jpg"))
+        "Denis Flueraru is a sound artist and creative technologist in Bucharest: sound installations, interactive works, "
+        "custom instruments, contact microphones and workshops.",
+        body, og_img=ARTWORKS[0]["hero"],
+        ld=[{"@type": "WebSite", "name": SITE, "url": DOMAIN, "author": PERSON_REF}]))
 
 
 # ------------------------------------------------------------------ artworks
@@ -266,7 +321,8 @@ def build_artworks():
     body = page_head("Artworks", f"<p>{len(ARTWORKS)} works, 2022 — 2026.</p><p>Installations, sound objects and series.</p>") + \
         f'<div class="wrap"><section class="tiles">{tiles}</section></div>'
     write("artworks.html", page("artworks.html", "Artworks",
-        "Artworks by Denis Flueraru — interactive installations, sound objects and series, 2022–2026.", body, current="artworks.html"))
+        "Artworks by Denis Flueraru, 2022–2026: sound installations, interactive works, sound objects and ongoing series "
+        "shown in Bucharest, Brașov, Budapest and Thessaloniki.", body, current="artworks.html"))
 
 
 def jpeg_size(path):
@@ -390,8 +446,18 @@ def build_projects():
   </nav>
 </div>"""
         desc = a["text"][0][:155].rsplit(" ", 1)[0] + "…" if len(a["text"][0]) > 155 else a["text"][0]
+        facts_d = dict(a["facts"])
+        art = {"@type": "VisualArtwork", "name": a["title"], "url": f'{DOMAIN}{a["slug"]}.html',
+               "creator": PERSON_REF, "dateCreated": a["year"], "description": " ".join(a["text"]),
+               "artform": facts_d.get("Type", "Artwork").split(" — ")[0],
+               "image": [abs_src(r) for r in ([a["hero"]] + (a.get("gallery") or [])
+                         + [r for r in a.get("mix", []) if not r.endswith(".mp4")])][:6]}
+        if facts_d.get("Materials"):
+            art["artMedium"] = facts_d["Materials"]
+        if a.get("place"):
+            art["locationCreated"] = {"@type": "Place", "name": a["place"]}
         write(f'{a["slug"]}.html', page(f'{a["slug"]}.html', f'{a["title"]} ({a["year"]})', desc, body,
-                                        current="artworks.html", og_img=a["hero"]))
+                                        current="artworks.html", og_img=a["hero"], ld=[art]))
 
 
 # ------------------------------------------------------------------ entries
@@ -438,17 +504,31 @@ def build_entries():
     body = page_head("Workshops", "<p>Hands-on sessions: microphones, sensors, circuits and collective composition.</p>") + \
         '<div class="wrap">' + "".join(entry(w, "ws", "Workshop") for w in WORKSHOPS) + "</div>"
     write("workshops.html", page("workshops.html", "Workshops",
-        "Workshops by Denis Flueraru — contact microphones, EMF microphones, sensors and collective composition.", body, current="workshops.html"))
+        "Workshops by Denis Flueraru: build and record with contact microphones and EMF microphones, sensors, circuits "
+        "and collective composition, for schools, museums and companies.", body, current="workshops.html"))
 
     body = page_head("Collabs", "<p>Commissions, productions and collaborations — sound design, LED, sensors, bespoke instruments.</p>") + \
         '<div class="wrap">' + "".join(entry(c, "col", "Collab") for c in COLLABS) + "</div>"
     write("collabs.html", page("collabs.html", "Collabs",
-        "Collaborations and commissions — sound design, LED programming, sensor systems and bespoke instruments.", body, current="collabs.html"))
+        "Collaborations and commissions by Denis Flueraru: sound design, LED programming, sensor systems, interactive "
+        "installations and bespoke instruments for artists and brands.", body, current="collabs.html"))
 
+    ex_ld = []
+    for x in EXHIBITIONS:
+        ev = {"@type": "ExhibitionEvent", "name": x["title"], "url": f'{DOMAIN}exhibitions.html#{x["id"]}',
+              "location": {"@type": "Place", "name": x["place"], "address": x["place"]},
+              "performer": PERSON_REF, "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode"}
+        when = iso_range(x["dates"][0], x["year"]) if x.get("dates") else None
+        if when:
+            ev["startDate"], ev["endDate"] = when
+        if x.get("imgs"):
+            ev["image"] = [abs_src(r if "/" in r else "lh3:" + r) for r in x["imgs"][:3]]
+        ex_ld.append(ev)
     body = page_head("Exhibitions", "<p>Group and solo shows, 2023 — 2026.</p>") + \
         '<div class="wrap">' + "".join(entry(x, "ex", "Exhibition", ex=True) for x in EXHIBITIONS) + "</div>"
     write("exhibitions.html", page("exhibitions.html", "Exhibitions",
-        "Exhibitions featuring Denis Flueraru's work in Bucharest, Brașov, Budapest and beyond.", body, current="exhibitions.html"))
+        "Group and solo exhibitions with work by Denis Flueraru, 2023–2026, in Bucharest, Brașov, Budapest and beyond: "
+        "sound installations, casts and interactive pieces.", body, current="exhibitions.html", ld=ex_ld))
 
 
 # ------------------------------------------------------------------ sound
@@ -588,8 +668,10 @@ def build_bio():
   <section class="grid12 cv"><h2>Selected work</h2><div class="list"><div class="item"><span class="mono">Index</span><p>Every project, workshop, collab and exhibition is listed on the <a class="link-arrow" href="index.html#idx-title">home page index →</a></p></div></div></section>
 </div>"""
     write("biography.html", page("biography.html", "Biography",
-        "Denis Flueraru — creative technologist, founder of ATOMAT LAB, based in Bucharest. Experience, education and skills.",
-        body, current="biography.html"))
+        "Biography of Denis Flueraru, sound artist and creative technologist, founder of ATOMAT LAB in Bucharest: "
+        "experience, education, skills and selected work.",
+        body, current="biography.html", og_img="portrait-bw.jpg",
+        ld=[{"@type": "ProfilePage", "url": DOMAIN + "biography.html", "mainEntity": PERSON_REF}]))
 
 
 def build_contact():
@@ -606,7 +688,8 @@ def build_contact():
                   f'<span class="k mono">{k}</span><span class="v">{E(v)}</span><span class="mono">→</span></a></li>' for k, v, u in items)
     body = page_head("Contact", "<p>For commissions, workshops, collaborations and press.</p><p>Based in Bucharest, RO.</p>") + \
         f'<div class="wrap"><ul class="contact-list">{lis}</ul></div>'
-    write("contact.html", page("contact.html", "Contact", "Get in touch with Denis Flueraru — email, phone and social links.",
+    write("contact.html", page("contact.html", "Contact", "Get in touch with Denis Flueraru for commissions, sound installations, workshops, "
+                               "collaborations and press. Email, phone and social links. Based in Bucharest.",
                                body, current="contact.html"))
 
 
